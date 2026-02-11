@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  # MongoDB
+  mongodb:
+    image: mongo:7.0
+    container_name: leads-mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=leads_db
+    networks:
+      - leads-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/leads_db --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # API FastAPI
+  api:
+    build: .
+    container_name: leads-api
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      - MONGODB_URL=mongodb://mongodb:27017
+      - MONGODB_DB_NAME=leads_db
+      - EXTERNAL_API_URL=https://dummyjson.com/users/1
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - leads-network
+
+volumes:
+  mongodb_data:
+    driver: local
+
+networks:
+  leads-network:
+    driver: bridge
